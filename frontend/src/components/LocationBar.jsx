@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MapPin, Search, Loader2 } from "lucide-react";
+import { api } from "../api/client";
 
 export default function LocationBar({ onSelectLocation, onUseCurrentLocation, loading }) {
   const [query, setQuery] = useState("");
@@ -16,12 +17,8 @@ export default function LocationBar({ onSelectLocation, onUseCurrentLocation, lo
     try {
       const isZip = /^\d{4,10}(,[A-Za-z]{2})?$/.test(trimmed);
       const params = isZip ? { zip: trimmed } : { q: trimmed, limit: 5 };
-      const res = await fetch(`/api/v1/locations/search?${new URLSearchParams(params)}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.detail?.message || "Location search failed.");
-      }
-      setResults(data);
+      const data = await api.searchLocations(params);
+      setResults(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err.message);
       setResults([]);
