@@ -1,0 +1,73 @@
+@import "leaflet/dist/leaflet.css";
+
+/* Keep Leaflet's map content separate from its controls and attribution. */
+.leaflet-container {
+  @apply bg-subtle font-sans text-ink;
+  z-index: 1;
+}
+
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.7) contrast(0.86);
+}
+
+.leaflet-container .leaflet-bar,
+.leaflet-container .leaflet-popup-content-wrapper {
+  @apply rounded-control border border-line shadow-raised;
+}
+
+.leaflet-container .leaflet-bar a,
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  @apply border-divider bg-raised text-ink;
+}
+
+.leaflet-container .leaflet-bar a {
+  @apply h-control w-control;
+  line-height: theme("spacing.control");
+}
+
+.leaflet-container .leaflet-bar a:first-child { @apply rounded-t-control; }
+.leaflet-container .leaflet-bar a:last-child { @apply rounded-b-control; }
+.leaflet-container .leaflet-bar a:is(:hover, :focus) { @apply bg-accent-soft text-accent; }
+.leaflet-container .leaflet-bar a.leaflet-disabled { @apply bg-subtle text-muted; }
+.leaflet-container .leaflet-popup-content {
+  @apply m-3.5 font-sans;
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  @apply grid h-control w-control place-items-center rounded-control text-xl text-secondary;
+}
+.leaflet-container a.leaflet-popup-close-button:is(:hover, :focus) { @apply text-accent; }
+.leaflet-container .leaflet-control-attribution { @apply bg-surface text-muted; }
+.leaflet-container .leaflet-control-attribution a { @apply text-accent; }
+
+.weather-marker {
+  @apply grid place-items-center;
+}
+
+.weather-marker::before {
+  content: "";
+  @apply h-8 w-8 -rotate-45 rounded-full rounded-bl-none border-[3px] border-white bg-accent;
+  box-shadow: 0 2px 6px #10233d80;
+}
+
+.weather-marker::after {
+  content: "";
+  @apply absolute h-3 w-3 rounded-full bg-on-accent;
+}
+
+.weather-marker:focus-visible {
+  @apply rounded-full outline outline-4 outline-accent ring-4 ring-surface;
+}
+
+.leaflet-container:focus-visible,
+.leaflet-container a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaflet-container .leaflet-zoom-animated {
+    transition: none !important;
+  }
+}

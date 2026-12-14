@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#9fd6fc"/>
+      <stop offset=".73" stop-color="#f5faff"/>
+      <stop offset="1" stop-color="#e0f2ff"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#c5efff"/>
+      <stop offset="1" stop-color="#4a9ee4"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-5 13 2-1-5 12 4-2-7 14h9v7h4v-7h9L4 22l4 2-5-12 2 1Z"/>
+    <g id="trees">
+      <use href="#pine" transform="translate(0 18) scale(.7)"/>
+      <use href="#pine" transform="translate(11 5) scale(1.1)"/>
+      <use href="#pine" transform="translate(23 24) scale(.65)"/>
+      <use href="#pine" transform="translate(35 14) scale(.9)"/>
+      <use href="#pine" transform="translate(48) scale(1.25)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h720v340H0z"/>
+  <circle cx="490" cy="124" r="92" fill="#fff" opacity=".16"/>
+  <circle cx="490" cy="124" r="70" fill="#fff" opacity=".28"/>
+  <circle cx="490" cy="124" r="51" fill="#ffdc8b"/>
+  <g fill="#fff" opacity=".85">
+    <path d="M164 96h236q-10-16-32-14c-11-23-49-29-66-7-19-6-35 1-44 13Z"/>
+    <path d="M529 82h215v-21l-47 4c-22-36-66-30-83 2q-27-3-40 11Z"/>
+    <path d="M324 143h168l-68-6q-24-21-52-2Z"/>
+  </g>
+  <g stroke="#4079af" stroke-width="2.2" stroke-linecap="round">
+    <path d="M347 39q10-2 15 6 2-9 12-12M389 57q6-1 10 4 2-6 8-8M326 57q6 0 9 4 0-5 6-7"/>
+  </g>
+  <path fill="#a6d3f1" d="M0 188l152-52 69 33 88-55 107 70 67-26 57 38 115-94 65 31v139H0Z"/>
+  <path fill="#83bdeb" d="M0 153l155 44 84-41 97 40 61-35 84 51 106-96 61 44 72-73v173H0Z"/>
+  <path fill="#58a2dc" d="M281 235l128-52 36 10 61-65 24 11 67-60 43 54 28-7 52 40v107H281Z"/>
+  <path fill="#c7ebfa" d="M458 180l48-52 24 11 67-60 43 54-37-26 13 33-33-22-34 30 7-18-28 23-21-14Z"/>
+  <path fill="#418ccc" d="M597 79l43 54 28-7 52 40v58l-197 10 97-69-13-22 9-3-13-33 37 26Z"/>
+  <path fill="#2678b9" d="M429 240l89-49 44-15 37 2 75-38 46 5v122H429Z"/>
+  <path fill="#679fda" d="M0 177l101-45 172 64 73 6 132 44H0Z"/>
+  <path fill="url(#lake)" d="M0 238h720v102H0z"/>
+  <path fill="#fff" opacity=".8" d="M360 248h184l-104 3Zm80 12h70l-17 2Zm-41 11h96l-80 2Zm-85 19h158l-38 2Z"/>
+  <path fill="#377fc1" d="M0 164l135 28 97 38 78 12 69 19H0Z"/>
+  <path fill="#155c9c" d="M720 179l-65 11-70 36-69 16-31 7h235Z"/>
+  <g fill="#155c9c">
+    <use href="#trees" transform="translate(627 174) scale(.8)"/>
+    <use href="#trees" transform="translate(587 204) scale(.55)"/>
+    <use href="#trees" transform="translate(559 220) scale(.4)"/>
+  </g>
+  <path fill="#1c649f" d="M720 251l-117 17-108 32-140 40h365Z"/>
+  <g fill="#114d83">
+    <use href="#trees" transform="translate(663 142) scale(2.1)"/>
+    <use href="#trees" transform="translate(618 212) scale(1.22)"/>
+    <use href="#trees" transform="translate(585 238) scale(.86)"/>
+    <use href="#trees" transform="translate(552 254) scale(.7)"/>
+    <path d="M720 236l-93 22-107 29-49 29 249-22Z"/>
+  </g>
+  <g fill="#0d3968">
+    <use href="#trees" transform="translate(636 181) scale(2.5)"/>
+    <use href="#trees" transform="translate(569 240) scale(1.5)"/>
+    <use href="#trees" transform="translate(519 272) scale(1.05)"/>
+    <use href="#trees" transform="translate(482 288) scale(.80)"/>
+    <path d="M720 250l-77 25-112 28-100 37h289Z"/>
+  </g>
+</svg>

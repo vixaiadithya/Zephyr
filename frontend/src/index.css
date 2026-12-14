@@ -2,7 +2,251 @@
 @tailwind components;
 @tailwind utilities;
 
-.leaflet-container {
-  font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
-  z-index: 1;
+@layer base {
+  :root {
+    color-scheme: light;
+    --canvas: #f3f6fb;
+    --subtle: #f0f5fa;
+    --surface: #ffffff;
+    --raised: #ffffff;
+    --ink: #10233d;
+    --secondary: #394e68;
+    --muted: #526781;
+    --line: #d8e2ef;
+    --divider: #e3eaf3;
+    --outline: #7a8ba4;
+    --accent: #075db7;
+    --accent-hover: #074991;
+    --on-accent: #ffffff;
+    --accent-soft: #e5f1ff;
+    --success: #04674f;
+    --success-soft: #e2f6ee;
+    --warning: #884702;
+    --warning-soft: #fff4d9;
+    --error: #b01f3c;
+    --error-soft: #ffedf0;
+    --weather-temp: #156acf;
+    --weather-wind: #077278;
+    --weather-sun: #a65300;
+    --shadow-panel: 0 1px 2px #10233d05, 0 6px 22px -12px #1737581c;
+    --shadow-raised: 0 4px 8px #10233d08, 0 16px 40px -10px #17375833;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+    --canvas: #0a1220;
+    --subtle: #182639;
+    --surface: #101c2e;
+    --raised: #1c2b41;
+    --ink: #f1f6ff;
+    --secondary: #cad7e9;
+    --muted: #a8bcd4;
+    --line: #2b4059;
+    --divider: #253952;
+    --outline: #7389a4;
+    --accent: #74bcff;
+    --accent-hover: #9ad0ff;
+    --on-accent: #061b33;
+    --accent-soft: #173459;
+    --success: #69e3bf;
+    --success-soft: #103b36;
+    --warning: #ffd28a;
+    --warning-soft: #3c2c1d;
+    --error: #ffacb9;
+    --error-soft: #432231;
+    --weather-temp: #66baff;
+    --weather-wind: #56d9d4;
+    --weather-sun: #ffc46b;
+    --shadow-panel: 0 2px 4px #03081224, 0 8px 24px -12px #03081252;
+    --shadow-raised: 0 4px 8px #03081233, 0 16px 40px -10px #03081299;
+  }
+
+  html {
+    @apply bg-canvas text-ink antialiased;
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    accent-color: var(--accent);
+  }
+
+  body {
+    @apply text-body;
+    overflow-wrap: anywhere;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  @screen sm {
+    html { scroll-padding-bottom: 1rem; }
+  }
+
+  @screen md {
+    html { scroll-padding-top: 6rem; }
+  }
+}
+
+@layer components {
+  .dashboard-nav {
+    @apply fixed inset-x-0 bottom-0 flex gap-1 border-t border-line bg-surface p-2;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  @screen sm {
+    .dashboard-nav {
+      @apply static border-none bg-transparent p-0;
+    }
+  }
+
+  @media (max-width: 639px) and (max-height: 540px) {
+    html:has(input:focus) {
+      scroll-padding-bottom: 1rem;
+    }
+
+    body:has(input:focus) .dashboard-nav {
+      display: none;
+    }
+  }
+
+  .welcome::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    height: 100%;
+    aspect-ratio: 720 / 340;
+    max-width: 100%;
+    border-radius: inherit;
+    background: url("./assets/horizon.svg") right center / auto 100% no-repeat;
+    mask-image: linear-gradient(to right, transparent, black 58%);
+  }
+
+  .dark .welcome::before {
+    filter: brightness(0.58) saturate(0.85);
+  }
+
+  @media (max-width: 1023px) {
+    .welcome::before {
+      background-position: right bottom;
+      background-size: cover;
+      mask-image: linear-gradient(to right, transparent 28%, #0009);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .welcome::before {
+      background-size: 100% auto;
+      mask-image: linear-gradient(to top, black, transparent 9rem);
+    }
+  }
+
+  .panel {
+    @apply min-w-0 rounded-panel border border-line bg-surface p-panel shadow-panel;
+  }
+
+  .tile {
+    @apply min-w-0 rounded-tile bg-subtle p-3 sm:p-4;
+  }
+
+  .section-heading {
+    @apply text-section font-bold text-ink;
+  }
+
+  .section-note {
+    @apply mt-1 text-label text-muted;
+  }
+
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-widest text-accent;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent;
+  }
+
+  .btn {
+    @apply inline-flex min-h-control shrink-0 items-center justify-center gap-2 rounded-control border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-secondary;
+    @apply disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted;
+  }
+
+  .btn:enabled:hover,
+  a.btn:hover {
+    @apply border-outline bg-subtle;
+  }
+
+  .btn-primary {
+    @apply border-transparent bg-accent text-on-accent enabled:hover:border-transparent enabled:hover:bg-accent-hover disabled:border-line;
+  }
+
+  .btn-icon {
+    @apply w-control p-0;
+  }
+
+  .btn-danger {
+    @apply text-error enabled:hover:border-error enabled:hover:bg-error-soft;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-label font-semibold text-secondary;
+  }
+
+  .field {
+    @apply h-control w-full min-w-0 rounded-control border border-outline bg-surface px-3 text-base text-ink placeholder:text-muted sm:text-sm;
+    @apply hover:border-accent focus:border-accent disabled:cursor-not-allowed disabled:text-muted;
+  }
+
+  @media (pointer: coarse) {
+    .field { @apply text-base; }
+  }
+
+  input[type="date"] {
+    @apply max-w-full text-left;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
+  .skeleton {
+    @apply rounded-control bg-divider motion-safe:animate-pulse;
+  }
+
+  .empty-state {
+    @apply flex flex-col items-center justify-center gap-2 py-6 text-center text-sm text-muted;
+  }
+
+  .notice {
+    @apply flex items-start gap-2.5 rounded-tile px-3.5 py-3 text-sm;
+  }
+
+  .weather-icon {
+    filter: drop-shadow(0 1px 2px #10233d40);
+  }
+
+  /* OpenWeather uses dark strokes for both snow and mist, even at night. */
+  .dark .weather-icon[src*="/wn/13"],
+  .dark .weather-icon[src*="/wn/50"] {
+    filter: brightness(3.6);
+  }
+}
+
+/* Keep the tooltip inside the plot on narrow screens. */
+@media (max-width: 479px) {
+  .forecast-plot .recharts-tooltip-wrapper {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: max-content;
+    max-width: 100%;
+  }
+}
+
+.recharts-surface:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .field, .panel, .tile {
+    @apply transition-colors duration-150;
+  }
 }

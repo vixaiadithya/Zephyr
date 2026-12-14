@@ -4,6 +4,11 @@
 
 A full-stack weather intelligence application built for the **PM Accelerator Technical Assessment**, combining real-time OpenWeather data, interactive Leaflet/OpenStreetMap visualization, Recharts forecast analytics, Supabase PostgreSQL persistence, and JSON/CSV/PDF data exports.
 
+### Live Deployment
+- **Frontend (Vercel)**: https://zephyr-frontend-zeta.vercel.app
+- **Backend API (Vercel)**: https://zephyr-api-azure.vercel.app
+- **API Docs (Swagger UI)**: https://zephyr-api-azure.vercel.app/docs
+
 ---
 
 ## 1. Project Overview
