@@ -1,225 +1,254 @@
-import { useState } from "react";
-import { Download, RefreshCw, Trash2, Calendar, Plus, AlertCircle } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, Bookmark, ChevronDown, RefreshCw, Trash2 } from "lucide-react";
+import Alert from "./Alert";
 import { api } from "../api/client";
+import { describeRecords, filterRequests, storedTime } from "../utils/weatherRequests";
+import ExportControls from "./ExportControls";
+import SavedRequestDetails from "./SavedRequestDetails";
+import WeatherRequestForm from "./WeatherRequestForm";
 
-export default function SavedRequestsPanel({
-  selectedLocation,
-  requests,
-  onRefreshList,
-  loadingList,
-}) {
-  const today = new Date().toISOString().slice(0, 10);
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
-  const [requestType, setRequestType] = useState("current");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [historyResult, setHistoryResult] = useState(null);
+const defaults = { search: "", type: "", date: "", order: "newest" };
+const badgeColors = {
+  current: "bg-accent-soft text-accent",
+  historical: "bg-subtle text-secondary",
+  forecast: "bg-success-soft text-success",
+};
 
-  async function handleSave(e) {
-    e.preventDefault();
-    if (!selectedLocation) {
-      setError("Select a location first.");
-      return;
-    }
-    if (startDate > endDate) {
-      setError("Start date must not be after end date.");
-      return;
-    }
-    setSubmitting(true);
-    setError("");
-    try {
-      await api.createRequest({
-        location_name: selectedLocation.name,
-        latitude: selectedLocation.lat,
-        longitude: selectedLocation.lon,
-        start_date: startDate,
-        end_date: endDate,
-        request_type: requestType,
-      });
-      await onRefreshList();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleCheckHistory() {
-    if (!selectedLocation) return;
-    setError("");
-    setHistoryResult(null);
-    try {
-      const data = await api.getHistory(selectedLocation.lat, selectedLocation.lon, startDate);
-      setHistoryResult(data);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function handleRefreshRecord(req) {
-    setError("");
-    try {
-      await api.updateRequest(req.id, { request_type: "current" });
-      await onRefreshList();
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function handleDelete(id) {
-    setError("");
-    try {
-      await api.deleteRequest(id);
-      await onRefreshList();
-    } catch (err) {
-      setError(err.message);
-    }
+function RequestFilters({ filters, onChange }) {
+  function change(event) {
+    onChange({ ...filters, [event.target.name]: event.target.value });
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-colors duration-200 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Saved Searches &amp; Historical Records</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Persist OpenWeather snapshots to Supabase PostgreSQL and export in JSON, CSV, or PDF.
-          </p>
+    <div className="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:flex">
+      <label className="col-span-2 min-w-0 lg:flex-1">
+        <span className="field-label">Search locations</span>
+        <input name="search" type="search" enterKeyHint="search" className="field" placeholder="City, region or country"
+          value={filters.search} onChange={change} />
+      </label>
+      <label className="min-w-0">
+        <span className="field-label">Request type</span>
+        <select name="type" className="field px-1.5 sm:px-3" value={filters.type} onChange={change}>
+          <option value="">All types</option>
+          <option value="current">Current</option>
+          <option value="forecast">Forecast</option>
+          <option value="historical">Historical</option>
+        </select>
+      </label>
+      <label className="min-w-0">
+        <span className="field-label">Sort by</span>
+        <select name="order" className="field px-1.5 sm:px-3" value={filters.order} onChange={change}>
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+        </select>
+      </label>
+      <label className="col-span-2 min-w-0 sm:col-span-1">
+        <span className="field-label">Requested weather date</span>
+        <input name="date" type="date" className="field" value={filters.date} onChange={change} />
+      </label>
+      <button type="button" className="btn col-span-2 sm:col-span-1" onClick={() => onChange(defaults)}>
+        Clear filters
+      </button>
+    </div>
+  );
+}
+
+export default function SavedRequestsPanel({ selectedLocation, onSelectLocation, forecast }) {
+  const [requests, setRequests] = useState([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState("");
+  const [filters, setFilters] = useState(defaults);
+  const [showAll, setShowAll] = useState(false);
+  const [expanded, setExpanded] = useState(null);
+  const [pending, setPending] = useState("");
+  const [feedback, setFeedback] = useState(null);
+  const listRequest = useRef(null);
+  const writing = useRef(false);
+
+  async function loadRequests() {
+    listRequest.current?.abort();
+    listRequest.current = new AbortController();
+    const { signal } = listRequest.current;
+    setLoadingList(true);
+    setListError("");
+    try {
+      const data = await api.listRequests(signal);
+      if (!signal.aborted) setRequests(data);
+    } catch (err) {
+      if (!signal.aborted) setListError(err.message);
+    } finally {
+      if (!signal.aborted) setLoadingList(false);
+    }
+  }
+
+  useEffect(() => {
+    loadRequests();
+    return () => listRequest.current?.abort();
+  }, []);
+
+  function changeFilters(next) {
+    setFilters(next);
+    setShowAll(false);
+    setExpanded(null);
+  }
+
+  function reload() {
+    setFeedback(null);
+    loadRequests();
+  }
+
+  async function mutate(action, request, name) {
+    if (writing.current) return false;
+    if (action === "delete" && !window.confirm(
+      `Delete ${request.request_type} weather for ${request.location_name}?\nSaved ${storedTime(request.created_at)}\n\nThis removes all ${request.records.length} stored readings and cannot be undone.`
+    )) return false;
+
+    writing.current = true;
+    setPending(action);
+    setFeedback(null);
+    try {
+      if (action === "delete") {
+        await api.deleteRequest(request.id);
+        setRequests((rows) => rows.filter((row) => row.id !== request.id));
+        setExpanded(null);
+        setFeedback({ message: `Deleted the ${request.request_type} request for ${request.location_name}.` });
+      } else {
+        const creating = action === "create";
+        const saved = creating ? await api.createRequest(request) : await api.renameRequest(request, name);
+        setRequests((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)]);
+        if (creating) changeFilters(defaults);
+        setFeedback({
+          action,
+          message: creating
+            ? `Saved ${saved.request_type} weather for ${saved.location_name}. ${saved.records.length} ${saved.records.length === 1 ? "reading" : "readings"} stored.`
+            : `Location label updated to ${saved.location_name}.`,
+        });
+      }
+      if (action !== "rename") loadRequests();
+      return true;
+    } catch (err) {
+      setFeedback({ action, error: err.message });
+      return false;
+    } finally {
+      writing.current = false;
+      setPending("");
+    }
+  }
+
+  const matches = useMemo(() => filterRequests(requests, filters), [requests, filters]);
+  const total = requests.reduce((sum, request) => sum + request.records.length, 0);
+  const busy = Boolean(pending);
+  const status = { create: "Saving request…", rename: "Updating label…", delete: "Deleting request…" };
+  const notice = feedback?.error ? (
+    <Alert onRetry={reload}>{feedback.error} Reload the list to verify saved data before trying again.</Alert>
+  ) : feedback?.message && (
+    <p role="status" className="notice bg-success-soft text-success">{feedback.message}</p>
+  );
+
+  return (
+    <section id="saved" aria-labelledby="saved-title" tabIndex={-1} className="panel space-y-4 p-3 sm:space-y-5 sm:p-panel">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:gap-3">
+          <div>
+            <h2 id="saved-title" className="section-heading flex items-center gap-2">
+              <Bookmark className="h-5 w-5 text-accent" aria-hidden="true" />
+              Saved weather
+            </h2>
+            {!loadingList && !listError && (
+              <p className="section-note">
+                {requests.length} {requests.length === 1 ? "request" : "requests"} · {total} stored {total === 1 ? "reading" : "readings"}
+              </p>
+            )}
+          </div>
+          <button type="button" className="btn btn-icon" aria-label="Reload saved requests" title="Reload saved requests"
+            disabled={busy || loadingList} onClick={reload}>
+            <RefreshCw className={`h-4 w-4 ${loadingList ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
+          </button>
         </div>
-        <div className="flex items-center gap-2">
-          {["json", "csv", "pdf"].map((fmt) => (
-            <a
-              key={fmt}
-              href={api.exportUrl(fmt)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium uppercase text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {fmt}
-            </a>
-          ))}
-        </div>
+        <ExportControls disabled={busy || loadingList || Boolean(listError) || !total} />
       </div>
 
-      <form onSubmit={handleSave} className="mt-5 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60 sm:grid-cols-2 lg:grid-cols-5">
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Start Date</label>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">End Date</label>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Dataset</label>
-          <select
-            value={requestType}
-            onChange={(e) => setRequestType(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          >
-            <option value="current">Current Weather</option>
-            <option value="forecast">5-Day Forecast</option>
-            <option value="historical">Historical (3.0 Timemachine)</option>
-          </select>
-        </div>
-        <div className="flex items-end gap-2 sm:col-span-2">
-          <button
-            type="submit"
-            disabled={submitting || !selectedLocation}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:opacity-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {submitting ? "Saving..." : "Save to Supabase"}
-          </button>
-          <button
-            type="button"
-            onClick={handleCheckHistory}
-            disabled={!selectedLocation}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-          >
-            <Calendar className="h-3.5 w-3.5" />
-            Query History
-          </button>
-        </div>
-      </form>
-
-      {error && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
+      {requests.length > 0 && <RequestFilters filters={filters} onChange={changeFilters} />}
+      {loadingList && <p role="status" className="text-sm text-muted">Loading saved requests…</p>}
+      {listError && (
+        <Alert onRetry={loadRequests}>
+          Could not load saved requests. {listError} {requests.length > 0 && "Showing last known records."}
+        </Alert>
       )}
+      {pending && <p role="status" className="text-sm text-secondary">{status[pending]}</p>}
+      {feedback?.action !== "create" && notice}
 
-      {historyResult && (
-        <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
-          Historical Timemachine response received ({historyResult.data?.length || 0} entries).
-        </div>
+      {!loadingList && !listError && !matches.length && (
+        <p className="empty-state">
+          {requests.length ? "No requests match these filters." : "No saved weather yet. Choose a location and save your first request."}
+        </p>
       )}
-
-      <div className="mt-5 space-y-2.5">
-        {loadingList ? (
-          <p className="text-xs text-slate-500">Loading saved requests...</p>
-        ) : requests.length === 0 ? (
-          <p className="text-xs text-slate-500">
-            No saved weather requests yet. Select a location above and click &ldquo;Save to Supabase&rdquo;.
+      {matches.length > 0 && (
+        <div className="space-y-3" aria-busy={loadingList}>
+          <p role="status" className="text-label text-muted">
+            Showing {showAll ? matches.length : Math.min(matches.length, 4)} of {matches.length} matching {matches.length === 1 ? "request" : "requests"}
           </p>
-        ) : (
-          requests.map((req) => {
-            const latest = req.records?.[0];
-            return (
-              <div
-                key={req.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900">
-                      {req.location_name}
-                      {req.country ? `, ${req.country}` : ""}
-                    </span>
-                    <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium uppercase text-slate-700">
-                      {req.request_type}
-                    </span>
+          {(showAll ? matches : matches.slice(0, 4)).map((req) => (
+            <article key={req.id} aria-labelledby={`saved-${req.id}`} className="space-y-3 rounded-tile border border-line p-2.5 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 id={`saved-${req.id}`} className="text-card font-bold">{req.location_name}{req.country && `, ${req.country}`}</h3>
+                    <span className={`badge capitalize ${badgeColors[req.request_type] || ""}`}>{req.request_type}</span>
+                    <span className="font-mono text-xs text-muted">#{req.id.slice(0, 8)}</span>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {req.start_date} → {req.end_date} ·{" "}
-                    {latest
-                      ? `${Math.round(latest.temperature_c)}°C (${latest.weather_description})`
-                      : "No records"}
+                  <p className="text-sm text-secondary">{describeRecords(req)}</p>
+                  <p className="text-label text-muted">
+                    Saved <time dateTime={req.created_at}>{storedTime(req.created_at)}</time>
+                    {req.request_type !== "forecast" && ` · Requested ${req.start_date} UTC`}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleRefreshRecord(req)}
-                    title="Refresh weather"
-                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:bg-slate-100"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  <button type="button" className="btn grow gap-1 px-2 sm:grow-0 sm:px-2.5"
+                    aria-label={`Details for ${req.location_name} ${req.request_type} request`} aria-expanded={expanded === req.id}
+                    onClick={() => setExpanded(expanded === req.id ? null : req.id)}>
+                    Details <ChevronDown aria-hidden="true" className={`h-4 w-4 ${expanded === req.id ? "rotate-180" : ""}`} />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(req.id)}
-                    title="Delete request"
-                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-rose-600 transition hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
+                  <button type="button" className="btn grow gap-1 px-2 text-accent sm:grow-0 sm:px-2.5"
+                    title={`View current weather for ${req.location_name}`}
+                    aria-label={`View live weather for ${req.location_name}`}
+                    onClick={() => onSelectLocation({
+                      name: req.location_name, state: req.state, country: req.country,
+                      lat: req.latitude, lon: req.longitude,
+                    })}>
+                    Live <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+                  </button>
+                  <button type="button" className="btn btn-icon btn-danger" disabled={busy || loadingList}
+                    title="Delete request" aria-label={`Delete ${req.request_type} request for ${req.location_name}`}
+                    onClick={() => mutate("delete", req)}>
+                    <Trash2 aria-hidden="true" className="h-4 w-4" />
                   </button>
                 </div>
               </div>
-            );
-          })
-        )}
-      </div>
+              {expanded === req.id && (
+                <SavedRequestDetails request={req} busy={busy || loadingList} onRename={(saved, name) => mutate("rename", saved, name)} />
+              )}
+            </article>
+          ))}
+          {matches.length > 4 && (
+            <button type="button" className="btn" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+              {showAll ? "Show fewer requests" : `Show all ${matches.length} requests`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {feedback?.action === "create" && notice}
+
+      {selectedLocation && (
+        <WeatherRequestForm
+          key={`${selectedLocation.lat},${selectedLocation.lon}`}
+          selectedLocation={selectedLocation}
+          forecast={forecast}
+          busy={busy}
+          onCreate={(payload) => mutate("create", payload)}
+        />
+      )}
     </section>
   );
 }
