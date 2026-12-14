@@ -17,9 +17,13 @@ test("three identical Paris results keep only the first original entry", () => {
   assert.equal(results[0], paris);
 });
 
-test("distinct coordinates survive even when displayed coordinates round alike", () => {
-  const locations = [paris, otherParis, { ...paris, lat: 48.8588898 }, { ...paris, lon: 2.3200411 }];
-  assert.deepEqual(uniqueLocations(locations), locations);
+test("Paris coordinate variants keep the first original object and its full precision", () => {
+  for (const [first, second] of [[paris, otherParis], [otherParis, paris]]) {
+    const results = uniqueLocations([first, second]);
+    assert.equal(results.length, 1);
+    assert.equal(results[0], first);
+    assert.deepEqual([results[0].lat, results[0].lon], [first.lat, first.lon]);
+  }
 });
 
 test("country distinguishes same-name results", () => {
@@ -37,6 +41,23 @@ test("case and surrounding whitespace do not create new suggestions", () => {
   assert.deepEqual(uniqueLocations([paris, duplicate]), [paris]);
 });
 
+test("repeated whitespace is normalized across names, regions and countries", () => {
+  const first = { name: "New York", state: "New York", country: "United States" };
+  const duplicate = { name: "New  York", state: "  ", region: "New\tYork", country: "United   States" };
+  assert.deepEqual(uniqueLocations([first, duplicate]), [first]);
+});
+
+test("missing countries match empty countries but stay separate from known countries", () => {
+  const missing = { name: paris.name, state: paris.state, lat: paris.lat, lon: paris.lon };
+  const locations = [missing, { ...missing, country: null }, { ...missing, country: " " }, paris];
+  assert.deepEqual(uniqueLocations(locations), [missing, paris]);
+});
+
+test("similar names in the same region remain separate", () => {
+  const locations = [paris, { ...paris, name: "Paris Centre" }, { ...paris, name: "Paris Nord" }];
+  assert.deepEqual(uniqueLocations(locations), locations);
+});
+
 test("an empty response yields no suggestions", () => {
   assert.deepEqual(uniqueLocations([]), []);
 });
@@ -48,9 +69,11 @@ test("missing, null and blank states match without hiding named states or other 
   assert.deepEqual(uniqueLocations(locations), [missing, paris, other]);
 });
 
-test("unique suggestions keep API order without changing the source array", () => {
+test("Paris in France, Texas and Kentucky stay in API order without mutating the response", () => {
   const texas = { name: "Paris", state: "Texas", country: "US", lat: 33.6617962, lon: -95.555513 };
   const kentucky = { name: "Paris", state: "Kentucky", country: "US", lat: 38.2097987, lon: -84.2529869 };
   const locations = Object.freeze([paris, otherParis, texas, kentucky, { ...paris }]);
-  assert.deepEqual(uniqueLocations(locations), [paris, otherParis, texas, kentucky]);
+  const original = structuredClone(locations);
+  assert.deepEqual(uniqueLocations(locations), [paris, texas, kentucky]);
+  assert.deepEqual(locations, original);
 });
