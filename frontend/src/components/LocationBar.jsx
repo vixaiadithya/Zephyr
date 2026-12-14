@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LocateFixed, MapPin, Search, Loader2 } from "lucide-react";
 import { api } from "../api/client";
+import { uniqueLocations } from "../utils/locations";
 import Alert from "./Alert";
 
 function getPosition() {
@@ -89,7 +90,7 @@ export default function LocationBar({ onSelectLocation, welcome = false }) {
       const params = isZip ? { zip: trimmed } : { q: trimmed, limit: 5 };
       const data = await api.searchLocations(params, signal);
       if (signal.aborted) return;
-      if (data.length) setResults(data);
+      if (data.length) setResults(uniqueLocations(data));
       else setError("No matching locations found.");
     } catch (err) {
       if (!signal.aborted) setError(err.message);
